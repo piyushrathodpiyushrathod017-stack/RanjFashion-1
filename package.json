@@ -1,0 +1,61 @@
+{
+  "name": "ranjfashion",
+  "version": "1.0.0",
+  "private": true,
+  "description": "RanjFashion — premium home-based clothing retail storefront and admin panel.",
+  "scripts": {
+    "dev": "concurrently -k -n db,web -c magenta,cyan \"npm:db\" \"npm:dev:web\"",
+    "dev:web": "next dev",
+    "db": "pglite-server -d .pglite -p 54329 -m 20",
+    "build": "prisma generate && next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "db:push": "prisma db push",
+    "db:migrate": "prisma migrate deploy",
+    "db:seed": "prisma db seed",
+    "db:studio": "prisma studio",
+    "db:reset": "prisma migrate reset --force",
+    "db:setup": "prisma migrate deploy && prisma db seed"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "^7.0.9",
+    "@prisma/client": "6.19.3",
+    "bcryptjs": "^3.0.2",
+    "clsx": "^2.1.1",
+    "cloudinary": "^2.7.0",
+    "lucide-react": "^1.81.0",
+    "next": "15.5.29",
+    "next-auth": "5.0.0-beta.32",
+    "next-intl": "^4.16.2",
+    "papaparse": "^5.5.3",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "react-hook-form": "^7.92.0",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "^3.7.1",
+    "zod": "^4.6.7",
+    "zustand": "^5.0.8"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.0",
+    "@electric-sql/pglite-socket": "0.3.0",
+    "@eslint/eslintrc": "^3.3.1",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^24.10.0",
+    "@types/papaparse": "^5.3.16",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "concurrently": "^9.2.1",
+    "eslint": "^9.39.0",
+    "eslint-config-next": "15.5.29",
+    "prisma": "6.19.3",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3",
+    "wait-on": "^9.0.1"
+  }
+}
