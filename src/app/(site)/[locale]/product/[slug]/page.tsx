@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Metadata } from "next";
 import { getProduct, getPublicSettings } from "@/lib/data";
 import { isValidLocale, type Locale, formatINR, STORE_DEFAULT } from "@/types";
-import { pick } from "@/lib/i18n";
+import { pick, seoAlternates } from "@/lib/i18n";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { ProductDetailClient } from "@/components/ProductDetailClient";
@@ -20,10 +20,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const description = pick(valid, product.description);
   const price = formatINR(product.sellingPrice);
   return {
-    title: `${name} â€” ${price}`,
+    title: `${name} — ${price}`,
     description: description.slice(0, 160),
+    alternates: seoAlternates(valid, `/product/${product.slug}`),
     openGraph: {
-      title: `${name} â€” RANJFASHION`,
+      title: `${name} — RANJFASHION`,
       description: description.slice(0, 160),
       images: product.images.map((i) => ({ url: i.url, alt: i.altText })),
     },

@@ -231,13 +231,35 @@ export function ProductForm({ categories, mode, productId, initial }: ProductFor
 
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           <Field label="SKU" required error={form.formState.errors.sku?.message}>
-            <input {...form.register("sku")} placeholder="e.g. MW-0001" className={inputClass} />
+            <div className="flex gap-2">
+              <input {...form.register("sku")} placeholder="e.g. MW-0001" className={inputClass} />
+              <button
+                type="button"
+                onClick={() => {
+                  const categoryId = form.getValues("categoryId");
+                  const category = categories.find((c) => c.id === categoryId);
+                  const prefix = category
+                    ? category.slug
+                        .split("-")
+                        .map((part) => part.charAt(0))
+                        .join("")
+                        .toUpperCase()
+                    : "RF";
+                  const suffix = String(Date.now()).slice(-4);
+                  form.setValue("sku", `${prefix}-${suffix}`, { shouldValidate: true });
+                }}
+                className="shrink-0 rounded-md border border-black/20 px-3 text-xs font-medium hover:bg-black/5"
+                title="Generate SKU from the category prefix"
+              >
+                Generate
+              </button>
+            </div>
           </Field>
           <Field label="Slug" required error={form.formState.errors.slug?.message}>
             <input {...form.register("slug")} placeholder="e.g. mens-premium-shirt" className={inputClass} />
           </Field>
           <Field label="Category" required error={form.formState.errors.categoryId?.message}>
-            <select {...form.register("categoryId")} className={inputClass} defaultValue="">
+            <select {...form.register("categoryId")} className={inputClass}>
               <option value="">Select category</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>

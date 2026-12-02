@@ -36,6 +36,18 @@ export function MobileMenu({
 
       {open && (
         <div className="absolute inset-x-0 top-full z-50 border-b border-black/10 bg-white px-4 pb-6 pt-2 shadow-lg">
+          <form action={localePath(locale, "/products")} className="mb-2 px-1 py-2">
+            <label htmlFor="mobile-search" className="sr-only">
+              {t(locale, "nav.search")}
+            </label>
+            <input
+              id="mobile-search"
+              type="search"
+              name="search"
+              placeholder={t(locale, "nav.search")}
+              className="w-full rounded-md border border-black/20 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-black"
+            />
+          </form>
           <div className="space-y-1">
             <Link
               href={localePath(locale, "/products")}

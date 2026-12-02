@@ -2,32 +2,7 @@ export const runtime = "nodejs";
 
 import { getSession } from "@/lib/session";
 import { db } from "@/lib/db";
-
-type ImageInput = { url: string; altText?: string };
-type VariantInput = {
-  size: string;
-  color: string;
-  stockQuantity: number;
-  skuSuffix: string;
-};
-type ProductBody = {
-  sku: string;
-  slug: string;
-  nameEn: string;
-  nameGu: string;
-  nameHi: string;
-  descriptionEn: string;
-  descriptionGu: string;
-  descriptionHi: string;
-  sellingPrice: number;
-  originalPrice: number | null;
-  categoryId: string;
-  sizes: string[];
-  colors: string[];
-  isActive: boolean;
-  images: ImageInput[];
-  variants: VariantInput[];
-};
+import { productInputSchema, validationError } from "@/lib/validation";
 
 export async function POST(req: Request) {
   const session = await getSession();
@@ -38,58 +13,57 @@ export async function POST(req: Request) {
     });
   }
 
-  const body = (await req.json()) as ProductBody;
-  const {
-    sku,
-    slug,
-    nameEn,
-    nameGu,
-    nameHi,
-    descriptionEn,
-    descriptionGu,
-    descriptionHi,
-    sellingPrice,
-    originalPrice,
-    categoryId,
-    sizes,
-    colors,
-    isActive,
-    images,
-    variants,
-  } = body;
+  const parsed = productInputSchema.safeParse(await req.json());
+  if (!parsed.success) return validationError(parsed.error);
 
-  const product = await db.product.create({
-    data: {
-      sku,
-      slug,
-      nameEn,
-      nameGu,
-      nameHi,
-      descriptionEn,
-      descriptionGu,
-      descriptionHi,
-      sellingPrice: Number(sellingPrice),
-      originalPrice: originalPrice ? Number(originalPrice) : null,
-      categoryId,
-      sizes,
-      colors,
-      isActive: Boolean(isActive),
-      images: {
-        create: images.map((img, i) => ({
-          url: img.url,
-          altText: img.altText ?? `Product image ${i + 1}`,
-          sortOrder: i + 1,
-          isPrimary: i === 0,
-        })),
-      },
-      variants: {
-        create: variants,
-      },
-    },
-  });
+  const data = parsed.data;
 
-  return new Response(JSON.stringify({ ok: true, product }), {
-    status: 201,
-    headers: { "Content-Type": "application/json" },
-  });
+  try {
+    const product = await db.product.create({
+      data: {
+        sku: data.sku,
+        slug: data.slug,
+        nameEn: data.nameEn,
+        nameGu: data.nameGu,
+        nameHi: data.nameHi,
+        descriptionEn: data.descriptionEn,
+        descriptionGu: data.descriptionGu,
+        descriptionHi: data.descriptionHi,
+        sellingPrice: data.sellingPrice,
+        originalPrice: data.originalPrice ?? null,
+        categoryId: data.categoryId,
+        sizes: data.sizes,
+        colors: data.colors,
+        isActive: data.isActive,
+        images: {
+          create: data.images.map((img, index) => ({
+            url: img.url,
+            altText: img.altText || `${data.nameEn} image ${index + 1}`,
+            sortOrder: index + 1,
+            isPrimary: index === 0,
+          })),
+        },
+        variants: {
+          create: data.variants.map((variant) => ({
+            size: variant.size,
+            color: variant.color,
+            stockQuantity: variant.stockQuantity,
+            skuSuffix: variant.skuSuffix ?? `${data.sku}-${variant.size}-${variant.color}`,
+          })),
+        },
+      },
+    });
+
+    return new Response(JSON.stringify({ ok: true, product }), {
+      status: 201,
+      headers: { "Content-Type": "application/json" },
+    });
+  } catch (error) {
+    return new Response(
+      JSON.stringify({
+        error: error instanceof Error ? error.message : "Failed to create product",
+      }),
+      { status: 400, headers: { "Content-Type": "application/json" } }
+    );
+  }
 }

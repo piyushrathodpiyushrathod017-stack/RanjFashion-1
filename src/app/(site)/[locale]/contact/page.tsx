@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { getPublicSettings } from "@/lib/data";
 import { isValidLocale, type Locale, STORE_DEFAULT } from "@/types";
-import { t } from "@/lib/i18n";
+import { t, seoAlternates } from "@/lib/i18n";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { WhatsAppOrderButton } from "@/components/WhatsAppOrderButton";
@@ -15,6 +15,7 @@ export async function generateMetadata({ params }: PageProps) {
   return {
     title: t(valid, "contact.title"),
     description: "Contact RANJFASHION. Order on WhatsApp.",
+    alternates: seoAlternates(valid, "/contact"),
   };
 }
 
@@ -78,7 +79,7 @@ export default async function ContactPage({ params }: PageProps) {
                 {t(locale, "cta.orderWhatsApp")}
               </h2>
               <p className="mb-4 text-sm text-black/60">
-                WhatsApp ordering only â€” no cart, no online payment.
+                WhatsApp ordering only — no cart, no online payment.
               </p>
               <WhatsAppOrderButton
                 whatsappNumber={whatsappNumber}

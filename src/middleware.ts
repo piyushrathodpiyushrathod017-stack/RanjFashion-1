@@ -1,6 +1,5 @@
-import createNextIntlMiddleware from "next-intl/middleware";
-import { auth } from "@/auth";
 import { NextRequest, NextResponse } from "next/server";
+import createNextIntlMiddleware from "next-intl/middleware";
 
 const intlMiddleware = createNextIntlMiddleware({
   locales: ["en", "gu", "hi"],
@@ -8,27 +7,39 @@ const intlMiddleware = createNextIntlMiddleware({
   localePrefix: "always",
 });
 
-export default async function middleware(req: NextRequest) {
+// NextAuth session cookie names: dev and secure/production variants.
+const SESSION_COOKIES = [
+  "next-auth.session-token",
+  "__Secure-next-auth.session-token",
+  "authjs.session-token",
+  "__Secure-authjs.session-token",
+];
+
+export default function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const isAdmin = pathname === "/pvr" || pathname.startsWith("/pvr/");
   const isApi = pathname.startsWith("/api");
+  const isFile =
+    pathname === "/robots.txt" ||
+    pathname === "/sitemap.xml" ||
+    pathname === "/manifest.webmanifest" ||
+    /\.[a-zA-Z0-9]+$/.test(pathname);
 
-  // Public routes: next-intl handles locale prefix (e.g. / -> /en/).
+  if (isFile || pathname.startsWith("/_next")) {
+    return NextResponse.next();
+  }
+
   if (!isAdmin && !isApi) {
     return intlMiddleware(req);
   }
 
-  // Admin routes (/pvr/*): session protection.
   if (isAdmin) {
-    const session = await auth();
-    if (!session?.user) {
-      if (pathname !== "/pvr") {
-        return NextResponse.redirect(new URL("/pvr", req.url));
-      }
-      return NextResponse.next();
-    }
-    if (pathname === "/pvr") {
-      return NextResponse.redirect(new URL("/pvr/dashboard", req.url));
+    const hasSession = SESSION_COOKIES.some((name) => Boolean(req.cookies.get(name)?.value));
+    if (!hasSession && pathname !== "/pvr") {
+      const url = req.nextUrl.clone();
+      url.pathname = "/pvr";
+      url.search = "";
+      return NextResponse.redirect(url);
     }
     return NextResponse.next();
   }

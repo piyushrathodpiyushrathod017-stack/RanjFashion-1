@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Search } from "lucide-react";
 import { getLocale } from "next-intl/server";
 import { getCategories } from "@/lib/data";
 import type { CategoryDTO, Locale } from "@/types";
@@ -28,6 +29,19 @@ export async function Navbar() {
             <Link href={localePath(locale, "/products")}>{t(locale, "nav.products")}</Link>
             <Link href={localePath(locale, "/about")}>{t(locale, "nav.about")}</Link>
             <Link href={localePath(locale, "/contact")}>{t(locale, "nav.contact")}</Link>
+            <form action={localePath(locale, "/products")} className="relative">
+              <Search
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-black/40"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                name="search"
+                placeholder={t(locale, "nav.search")}
+                aria-label={t(locale, "nav.search")}
+                className="w-36 rounded-md border border-black/20 bg-white py-1.5 pl-8 pr-2 text-xs normal-case tracking-normal focus:outline-none focus:ring-2 focus:ring-black"
+              />
+            </form>
             <AdminLink />
             <LanguageSwitcher />
           </div>

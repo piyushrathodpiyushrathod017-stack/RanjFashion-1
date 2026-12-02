@@ -2,6 +2,7 @@ export const runtime = "nodejs";
 
 import { getSession } from "@/lib/session";
 import { db } from "@/lib/db";
+import { settingsInputSchema, validationError } from "@/lib/validation";
 
 export async function GET() {
   const session = await getSession();
@@ -27,9 +28,11 @@ export async function PUT(req: Request) {
     });
   }
 
-  const values = await req.json();
+  const parsed = settingsInputSchema.safeParse(await req.json());
+  if (!parsed.success) return validationError(parsed.error);
+
   await db.$transaction(
-    Object.entries(values as Record<string, string>).map(([key, value]) =>
+    Object.entries(parsed.data).map(([key, value]) =>
       db.setting.upsert({
         where: { key },
         update: { value },

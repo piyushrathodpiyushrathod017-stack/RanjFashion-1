@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { getPublicSettings } from "@/lib/data";
 import { isValidLocale, type Locale } from "@/types";
-import { t, localePath } from "@/lib/i18n";
+import { t, localePath, seoAlternates } from "@/lib/i18n";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 
@@ -16,6 +16,7 @@ export async function generateMetadata({ params }: PageProps) {
   return {
     title: t(valid, "home.about.title"),
     description: "About RANJFASHION, home-based clothing store in Palitana, Gujarat.",
+    alternates: seoAlternates(valid, "/about"),
   };
 }
 

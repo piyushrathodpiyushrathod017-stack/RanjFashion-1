@@ -54,7 +54,7 @@ export default function ImportPage() {
   };
 
   const sampleCsv =
-    "SKU,Name_EN,Name_GU,Name_HI,Category,Selling_Price,Original_Price,Description_EN,Description_GU,Description_HI,Sizes,Colors,Stock_JSON,Is_Active\nMW-0001,Premium Cotton Shirt,પ્રીમિયમ કોટન શર્ટ,परीमियम कॉटन शर्ट,mens-wear,1299,1599,A crisp premium cotton shirt.,એક ક્રિસ્પ પ્રીમિયમ કોટન શર્ટ.,एक कुरकुरा प्रीमियम कॉटन शर्ट.,S|M|L|XL,Black|White|Beige,{\"M-Black\":5,\"L-White\":3},true";
+    "SKU,Name_EN,Name_GU,Name_HI,Category,Selling_Price,Original_Price,Description_EN,Description_GU,Description_HI,Sizes,Colors,Stock_JSON,Image_URL,Is_Active\nMW-0001,Premium Cotton Shirt,પ્રીમિયમ કોટન શર્ટ,परीमियम कॉटन शर्ट,mens-wear,1299,1599,A crisp premium cotton shirt.,એક ક્રિસ્પ પ્રીમિયમ કોટન શર્ટ.,एक कुरकुरा प्रीमियम कॉटन शर्ट.,S|M|L|XL,Black|White|Beige,{\"M-Black\":5,\"L-White\":3},/images/products/p01.svg,true";
 
   return (
     <div className="max-w-2xl space-y-8">
@@ -113,9 +113,24 @@ export default function ImportPage() {
       </div>
 
       <div className="rounded-lg border border-black/10 bg-white p-6 shadow-sm">
-        <h3 className="text-lg font-heading font-semibold mb-3">
-          Sample CSV Format
-        </h3>
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h3 className="text-lg font-heading font-semibold">Sample CSV Format</h3>
+          <button
+            type="button"
+            onClick={() => {
+              const blob = new Blob([sampleCsv], { type: "text/csv;charset=utf-8" });
+              const url = window.URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = "ranjfashion-sample.csv";
+              a.click();
+              window.URL.revokeObjectURL(url);
+            }}
+            className="text-sm underline underline-offset-4"
+          >
+            Download sample
+          </button>
+        </div>
         <textarea
           value={sampleCsv}
           readOnly
@@ -123,8 +138,9 @@ export default function ImportPage() {
           className="w-full font-mono text-sm bg-black/5 rounded-md border border-black/10 p-4"
         />
         <p className="mt-3 text-xs text-black/50">
-          Stock column: JSON mapping size-color to quantity. Categories:
-          mens-wear, womens-wear, kids-wear, inner-wear.
+          Stock_JSON maps &quot;size-color&quot; to quantity. Image_URL is optional
+          (defaults to a placeholder). Categories: mens-wear, womens-wear,
+          kids-wear, inner-wear.
         </p>
       </div>
     </div>

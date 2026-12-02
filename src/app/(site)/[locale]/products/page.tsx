@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getCategories, getFacets, getProducts, getPublicSettings } from "@/lib/data";
 import { type FilterPreset, isValidLocale, type Locale, STORE_DEFAULT } from "@/types";
-import { t } from "@/lib/i18n";
+import { t, seoAlternates } from "@/lib/i18n";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { ProductCard } from "@/components/ProductCard";
@@ -21,6 +21,7 @@ export async function generateMetadata({ params }: PageProps) {
   return {
     title: t(valid, "nav.products"),
     description: "Browse our clothing collection. Order on WhatsApp.",
+    alternates: seoAlternates(valid, "/products"),
   };
 }
 

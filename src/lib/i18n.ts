@@ -1,5 +1,5 @@
 import { messages } from "@/i18n/messages";
-import type { Locale, LocalizedMap } from "@/types";
+import { LOCALES, type Locale, type LocalizedMap } from "@/types";
 
 /** Translate a flat message key for a locale, with optional {placeholders}. */
 export function t(
@@ -27,4 +27,18 @@ export function pick(
 export function localePath(locale: Locale, path: string): string {
   const clean = path.startsWith("/") ? path : `/${path}`;
   return clean === "/" ? `/${locale}` : `/${locale}${clean}`;
+}
+
+/** Canonical + hreflang alternates for a page path (without locale). */
+export function seoAlternates(locale: Locale, path: string) {
+  const base = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const clean = path === "/" ? "" : path;
+  const languages: Record<string, string> = {};
+  for (const l of LOCALES) {
+    languages[l] = `${base}/${l}${clean}`;
+  }
+  return {
+    canonical: `${base}/${locale}${clean}`,
+    languages,
+  };
 }

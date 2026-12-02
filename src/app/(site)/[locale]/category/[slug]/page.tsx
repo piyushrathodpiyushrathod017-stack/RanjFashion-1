@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getCategories, getFacets, getProducts, getPublicSettings } from "@/lib/data";
 import { isValidLocale, type FilterPreset, type Locale, STORE_DEFAULT } from "@/types";
-import { t, pick, localePath } from "@/lib/i18n";
+import { t, pick, localePath, seoAlternates } from "@/lib/i18n";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { ProductCard } from "@/components/ProductCard";
@@ -25,6 +25,7 @@ export async function generateMetadata({ params }: PageProps) {
     description: category?.tagline
       ? pick(valid, category.tagline)
       : "Browse category products. Order on WhatsApp.",
+    alternates: seoAlternates(valid, `/category/${slug}`),
   };
 }
 

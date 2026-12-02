@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { getCategories, getFeaturedProducts, getNewArrivals, getPublicSettings } from "@/lib/data";
 import { isValidLocale, type Locale, STORE_DEFAULT } from "@/types";
-import { t, pick, localePath } from "@/lib/i18n";
+import { t, pick, localePath, seoAlternates } from "@/lib/i18n";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { ProductCard } from "@/components/ProductCard";
@@ -17,6 +17,7 @@ export async function generateMetadata({ params }: PageProps) {
   return {
     title: "Style That Defines You.",
     description: t(valid, "home.hero.subhead"),
+    alternates: seoAlternates(valid, "/"),
   };
 }
 
