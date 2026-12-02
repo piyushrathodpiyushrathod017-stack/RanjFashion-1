@@ -37,7 +37,7 @@ export default async function RootLocaleLayout({
 }: {
   children: React.ReactNode;
   params: Promise<{ locale: string }>;
->) {
+}) {
   const { locale } = await params;
   const valid: Locale = isValidLocale(locale) ? locale : "en";
 
@@ -52,4 +52,4 @@ export default async function RootLocaleLayout({
       </body>
     </html>
   );
-};
+}
