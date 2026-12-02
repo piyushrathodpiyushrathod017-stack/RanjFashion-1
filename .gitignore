@@ -9,6 +9,8 @@ node_modules/
 out/
 build/
 next-env.d.ts
+.open-next/
+
 
 # Production
 dist/
@@ -26,6 +28,9 @@ public/uploads/*
 .env
 .env.local
 .env.*.local
+.dev.vars
+.dev.vars.*
+
 
 # Logs
 npm-debug.log*
