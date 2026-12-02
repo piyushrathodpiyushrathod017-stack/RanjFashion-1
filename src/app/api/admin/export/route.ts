@@ -13,7 +13,7 @@ export async function GET() {
   }
 
   const products = await db.product.findMany({
-    include: { category: true, variants: true },
+    include: { category: true, variants: true, images: true },
     orderBy: { createdAt: "desc" },
   });
 
@@ -30,6 +30,7 @@ export async function GET() {
     Description_HI: p.descriptionHi,
     Sizes: p.sizes.join("|"),
     Colors: p.colors.join("|"),
+    Image_URL: p.images.find((i) => i.isPrimary)?.url ?? p.images[0]?.url ?? "",
     Stock_JSON: JSON.stringify(
       Object.fromEntries(
         p.variants.map((v) => [`${v.size}-${v.color}`, v.stockQuantity])

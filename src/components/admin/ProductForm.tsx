@@ -1,43 +1,58 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter, usePathname } from "next/navigation";
 import { toast } from "sonner";
+import { Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { type CategoryDTO } from "@/types";
-import { Trash2, Image as ImageIcon } from "lucide-react";
+import type { CategoryDTO } from "@/types";
 
 const productSchema = z.object({
   sku: z.string().min(1, "SKU is required"),
-  slug: z.string().min(1, "Slug is required"),
+  slug: z
+    .string()
+    .min(1, "Slug is required")
+    .regex(/^[a-z0-9-]+$/, "Use lowercase letters, numbers and hyphens"),
   nameEn: z.string().min(1, "Name (EN) is required"),
   nameGu: z.string().min(1, "Name (GU) is required"),
   nameHi: z.string().min(1, "Name (HI) is required"),
   descriptionEn: z.string().min(1, "Description (EN) is required"),
   descriptionGu: z.string().min(1, "Description (GU) is required"),
   descriptionHi: z.string().min(1, "Description (HI) is required"),
-  sellingPrice: z.coerce.number().positive("Price must be positive"),
-  originalPrice: z.coerce
-    .number()
-    .nonnegative()
-    .optional()
-    .or(z.literal(""))
-    .transform((v) => (v === "" || v == null ? null : v)),
+  sellingPrice: z
+    .string()
+    .min(1, "Selling price is required")
+    .refine((v) => Number(v) > 0, "Selling price must be greater than 0"),
+  originalPrice: z
+    .string()
+    .refine(
+      (v) => v === "" || Number(v) >= 0,
+      "Original price must be zero or more"
+    ),
   categoryId: z.string().min(1, "Category is required"),
-  sizes: z.string().min(1, "At least one size"),
-  colors: z.string().min(1, "At least one color"),
   isActive: z.boolean(),
 });
 
 type FormValues = z.infer<typeof productSchema>;
 
+interface ImageInput {
+  url: string;
+  altText: string;
+}
+
+interface VariantInput {
+  size: string;
+  color: string;
+  stockQuantity: number;
+}
+
 interface ProductFormProps {
   categories: CategoryDTO[];
-  onSubmit: (values: FormValues & { images: any[]; variants: any[] }) => void;
   mode: "create" | "edit";
+  productId?: string;
   initial?: {
     sku: string;
     slug: string;
@@ -53,26 +68,21 @@ interface ProductFormProps {
     sizes: string[];
     colors: string[];
     isActive: boolean;
-    images: { url: string; altText: string }[];
-    variants: { size: string; color: string; stockQuantity: number }[];
+    images: ImageInput[];
+    variants: VariantInput[];
   };
-  submitting: boolean;
 }
 
-export function ProductForm({
-  categories,
-  onSubmit,
-  mode,
-  initial,
-  submitting,
-}: ProductFormProps) {
+const inputClass =
+  "w-full rounded-md border border-black/20 bg-white px-4 py-3 text-black focus:outline-none focus:ring-2 focus:ring-black";
+
+export function ProductForm({ categories, mode, productId, initial }: ProductFormProps) {
   const router = useRouter();
-  const pathname = usePathname();
   const defaultSizes = initial?.sizes ?? ["S", "M", "L", "XL"];
   const defaultColors = initial?.colors ?? ["Black", "White", "Beige"];
 
   const form = useForm<FormValues>({
-    resolver: zodResolver(productSchema) as any,
+    resolver: zodResolver(productSchema),
     defaultValues: {
       sku: initial?.sku ?? "",
       slug: initial?.slug ?? "",
@@ -82,193 +92,262 @@ export function ProductForm({
       descriptionEn: initial?.descriptionEn ?? "",
       descriptionGu: initial?.descriptionGu ?? "",
       descriptionHi: initial?.descriptionHi ?? "",
-      sellingPrice: initial?.sellingPrice ?? 0,
-      originalPrice: initial?.originalPrice ?? 0,
+      sellingPrice: initial ? String(initial.sellingPrice) : "",
+      originalPrice: initial?.originalPrice ? String(initial.originalPrice) : "",
       categoryId: initial?.categoryId ?? "",
-      sizes: defaultSizes.join(","),
-      colors: defaultColors.join(","),
       isActive: initial?.isActive ?? true,
-    } as FormValues,
+    },
   });
 
-  const [images, setImages] = React.useState(
-    initial?.images.map((img, i) => ({ url: img.url, altText: img.altText })) ?? []
+  const [images, setImages] = React.useState<ImageInput[]>(
+    initial?.images.map((img) => ({ url: img.url, altText: img.altText })) ?? [
+      { url: "", altText: "" },
+    ]
   );
-  const [sizesList, setSizesList] = React.useState(defaultSizes);
-  const [colorsList, setColorsList] = React.useState(defaultColors);
+  const [sizesText, setSizesText] = React.useState(defaultSizes.join(", "));
+  const [colorsText, setColorsText] = React.useState(defaultColors.join(", "));
+  const [stock, setStock] = React.useState<Record<string, string>>(() => {
+    const map: Record<string, string> = {};
+    for (const v of initial?.variants ?? []) {
+      map[`${v.size}-${v.color}`] = String(v.stockQuantity);
+    }
+    return map;
+  });
+  const [submitting, setSubmitting] = React.useState(false);
+  const [uploading, setUploading] = React.useState(false);
 
-  const handleSubmit = (values: FormValues) => {
-    const imagesPayload = images.map((img, i) => ({
-      url: img.url,
-      altText: img.altText || `Product image ${i + 1}`,
-      sortOrder: i + 1,
-      isPrimary: i === 0,
-    }));
+  const sizes = splitList(sizesText);
+  const colors = splitList(colorsText);
 
-    const variantsPayload: any[] = [];
-    for (const size of sizesList) {
-      for (const color of colorsList) {
-        const existing = initial?.variants?.find(
-          (v) => v.size === size && v.color === color
-        );
-        variantsPayload.push({
+  const uploadImage = async (file: File) => {
+    setUploading(true);
+    try {
+      const data = new FormData();
+      data.append("file", file);
+      const res = await fetch("/api/admin/upload", { method: "POST", body: data });
+      const json = (await res.json()) as { url?: string; error?: string };
+      if (!res.ok || !json.url) {
+        throw new Error(json.error ?? "Upload failed");
+      }
+      setImages((current) => {
+        const empty = current.findIndex((img) => !img.url.trim());
+        const next = { url: json.url as string, altText: "" };
+        if (empty >= 0) {
+          return current.map((img, i) => (i === empty ? next : img));
+        }
+        return [...current, next];
+      });
+      toast.success("Image uploaded");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Upload failed");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const onSubmit = async (values: FormValues) => {
+    const cleanImages = images
+      .map((img, index) => ({
+        url: img.url.trim(),
+        altText: img.altText.trim() || `${values.nameEn} image ${index + 1}`,
+      }))
+      .filter((img) => img.url.length > 0);
+
+    if (cleanImages.length === 0) {
+      toast.error("Add at least one product image");
+      return;
+    }
+    if (sizes.length === 0 || colors.length === 0) {
+      toast.error("Add at least one size and one color");
+      return;
+    }
+
+    const variants: VariantInput[] = [];
+    for (const size of sizes) {
+      for (const color of colors) {
+        const quantity = Number(stock[`${size}-${color}`] ?? 0);
+        variants.push({
           size,
           color,
-          stockQuantity: existing?.stockQuantity ?? 0,
-          skuSuffix: `${values.sku}-${size}-${color}`,
+          stockQuantity: Number.isFinite(quantity) && quantity >= 0 ? Math.floor(quantity) : 0,
         });
       }
     }
 
-    onSubmit({ ...values, images: imagesPayload, variants: variantsPayload });
+    setSubmitting(true);
+    try {
+      const url = productId
+        ? `/api/admin/products/${productId}`
+        : "/api/admin/products";
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sku: values.sku.trim(),
+          slug: values.slug.trim(),
+          nameEn: values.nameEn.trim(),
+          nameGu: values.nameGu.trim(),
+          nameHi: values.nameHi.trim(),
+          descriptionEn: values.descriptionEn.trim(),
+          descriptionGu: values.descriptionGu.trim(),
+          descriptionHi: values.descriptionHi.trim(),
+          sellingPrice: Number(values.sellingPrice),
+          originalPrice: values.originalPrice ? Number(values.originalPrice) : null,
+          categoryId: values.categoryId,
+          sizes,
+          colors,
+          isActive: values.isActive,
+          images: cleanImages.map((img, index) => ({
+            ...img,
+            sortOrder: index + 1,
+            isPrimary: index === 0,
+          })),
+          variants: variants.map((v) => ({
+            ...v,
+            skuSuffix: `${values.sku.trim()}-${v.size}-${v.color}`,
+          })),
+        }),
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+        throw new Error(err.error ?? err.message ?? "Failed to save product");
+      }
+      toast.success(mode === "create" ? "Product created" : "Product updated");
+      router.push("/pvr/products");
+      router.refresh();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to save product");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
-    <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
-      <div className="rounded-lg border border-black/10 bg-white p-6 shadow-sm">
-        <h2 className="text-lg font-heading font-semibold mb-6">
+    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+      <section className="rounded-lg border border-black/10 bg-white p-6 shadow-sm">
+        <h2 className="mb-6 font-heading text-lg font-semibold">
           {mode === "create" ? "Add New Product" : "Edit Product"}
         </h2>
 
-        {/* Basic info */}
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          <TextField
-            {...form.register("sku")}
-            label="SKU"
-            placeholder="e.g. MW-0001"
-            required
-          />
-          <TextField
-            {...form.register("slug")}
-            label="Slug"
-            placeholder="e.g. mens-premium-shirt"
-            required
-          />
-          <SelectField
-            {...form.register("categoryId")}
-            label="Category"
-            options={categories.map((c) => ({ value: c.id, label: c.name.en }))}
-            required
-          />
+          <Field label="SKU" required error={form.formState.errors.sku?.message}>
+            <input {...form.register("sku")} placeholder="e.g. MW-0001" className={inputClass} />
+          </Field>
+          <Field label="Slug" required error={form.formState.errors.slug?.message}>
+            <input {...form.register("slug")} placeholder="e.g. mens-premium-shirt" className={inputClass} />
+          </Field>
+          <Field label="Category" required error={form.formState.errors.categoryId?.message}>
+            <select {...form.register("categoryId")} className={inputClass} defaultValue="">
+              <option value="">Select category</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name.en}
+                </option>
+              ))}
+            </select>
+          </Field>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-3">
-          <TextField
-            {...form.register("nameEn")}
-            label="Product Name (English)"
-            placeholder="e.g. Premium Cotton Shirt"
-            required
-          />
-          <TextField
-            {...form.register("nameGu")}
-            label="Product Name (Gujarati)"
-            placeholder="e.g. પ્રીમિયમ કોટન શર્ટ"
-            required
-          />
-          <TextField
-            {...form.register("nameHi")}
-            label="Product Name (Hindi)"
-            placeholder="e.g. प्रीमियम कॉटन शर्ट"
-            required
-          />
+        <div className="mt-4 grid gap-4 md:grid-cols-3">
+          <Field label="Product Name (English)" required error={form.formState.errors.nameEn?.message}>
+            <input {...form.register("nameEn")} placeholder="Premium Cotton Shirt" className={inputClass} />
+          </Field>
+          <Field label="Product Name (Gujarati)" required error={form.formState.errors.nameGu?.message}>
+            <input {...form.register("nameGu")} placeholder="પ્રીમિયમ કોટન શર્ટ" className={inputClass} />
+          </Field>
+          <Field label="Product Name (Hindi)" required error={form.formState.errors.nameHi?.message}>
+            <input {...form.register("nameHi")} placeholder="प्रीमियम कॉटन शर्ट" className={inputClass} />
+          </Field>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-3">
-          <TextField
-            {...form.register("descriptionEn")}
-            as="textarea"
-            rows={3}
-            label="Description (English)"
-            required
-          />
-          <TextField
-            {...form.register("descriptionGu")}
-            as="textarea"
-            rows={3}
-            label="Description (Gujarati)"
-            required
-          />
-          <TextField
-            {...form.register("descriptionHi")}
-            as="textarea"
-            rows={3}
-            label="Description (Hindi)"
-            required
-          />
+        <div className="mt-4 grid gap-4 md:grid-cols-3">
+          <Field label="Description (English)" required error={form.formState.errors.descriptionEn?.message}>
+            <textarea {...form.register("descriptionEn")} rows={4} className={inputClass} />
+          </Field>
+          <Field label="Description (Gujarati)" required error={form.formState.errors.descriptionGu?.message}>
+            <textarea {...form.register("descriptionGu")} rows={4} className={inputClass} />
+          </Field>
+          <Field label="Description (Hindi)" required error={form.formState.errors.descriptionHi?.message}>
+            <textarea {...form.register("descriptionHi")} rows={4} className={inputClass} />
+          </Field>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-3">
-          <TextField
-            {...form.register("sellingPrice")}
-            type="number"
-            label="Selling Price (₹)"
-            placeholder="0"
-            required
-          />
-          <TextField
-            {...form.register("originalPrice")}
-            type="number"
-            label="Original Price (₹) - optional"
-            placeholder="0"
-          />
-          <ToggleField
-            {...form.register("isActive")}
-            label="Active on storefront"
-            checked={form.getValues("isActive")}
-          />
+        <div className="mt-4 grid gap-4 md:grid-cols-3">
+          <Field label="Selling Price (₹)" required error={form.formState.errors.sellingPrice?.message}>
+            <input {...form.register("sellingPrice")} type="number" min="0" step="1" placeholder="1299" className={inputClass} />
+          </Field>
+          <Field label="Original Price (₹, optional)" error={form.formState.errors.originalPrice?.message}>
+            <input {...form.register("originalPrice")} type="number" min="0" step="1" placeholder="1599" className={inputClass} />
+          </Field>
+          <label className="flex items-center gap-3 pt-8">
+            <input
+              {...form.register("isActive")}
+              type="checkbox"
+              className="h-4 w-4 rounded border-black/20 text-black focus:ring-black"
+            />
+            <span className="text-sm text-black/70">Active on storefront</span>
+          </label>
         </div>
-      </div>
+      </section>
 
-      {/* Images */}
-      <div className="rounded-lg border border-black/10 bg-white p-6 shadow-sm">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-heading font-semibold">Product Images</h3>
-          <span className="text-xs text-black/50">
-            Min 1, max 10 images. First image is primary.
-          </span>
+      <section className="rounded-lg border border-black/10 bg-white p-6 shadow-sm">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-heading text-lg font-semibold">Product Images</h3>
+          <span className="text-xs text-black/50">First image is the primary image.</span>
         </div>
+
         <div className="space-y-3">
-          {images.map((img, i) => (
-            <div key={i} className="flex items-center gap-3 border border-black/10 p-3 rounded-lg">
-              <ImageIcon className="w-5 h-5 text-black/50" aria-hidden="true" />
-              <div className="flex-1">
-                <input
-                  value={img.url}
-                  onChange={(e) =>
-                    setImages(
-                      images.map((x, j) =>
-                        j === i ? { ...x, url: e.target.value } : x
-                      )
-                    )
-                  }
-                  placeholder="Image URL (Cloudinary)"
-                  className="w-full border-b border-black/20 focus:border-black text-sm"
-                />
-                <input
-                  value={img.altText}
-                  onChange={(e) =>
-                    setImages(
-                      images.map((x, j) =>
-                        j === i ? { ...x, altText: e.target.value } : x
-                      )
-                    )
-                  }
-                  placeholder="Alt text"
-                  className="ml-3 border-b border-black/20 focus:border-black text-sm w-48"
-                />
-              </div>
+          {images.map((img, index) => (
+            <div key={index} className="flex flex-col gap-2 rounded-lg border border-black/10 p-3 sm:flex-row sm:items-center">
+              <span className="w-6 text-xs text-black/40">{index + 1}</span>
+              <input
+                value={img.url}
+                onChange={(e) =>
+                  setImages(images.map((x, i) => (i === index ? { ...x, url: e.target.value } : x)))
+                }
+                placeholder="Image URL (Cloudinary or /images/...)"
+                aria-label={`Image ${index + 1} URL`}
+                className="min-w-0 flex-1 border-b border-black/20 bg-transparent py-2 text-sm focus:border-black focus:outline-none"
+              />
+              <input
+                value={img.altText}
+                onChange={(e) =>
+                  setImages(images.map((x, i) => (i === index ? { ...x, altText: e.target.value } : x)))
+                }
+                placeholder="Alt text"
+                aria-label={`Image ${index + 1} alt text`}
+                className="border-b border-black/20 bg-transparent py-2 text-sm focus:border-black focus:outline-none sm:w-56"
+              />
               {images.length > 1 && (
                 <button
                   type="button"
-                  onClick={() => setImages(images.filter((_, j) => j !== i))}
-                  className="text-black/50 hover:text-red-700"
-                  aria-label="Remove image"
+                  onClick={() => setImages(images.filter((_, i) => i !== index))}
+                  className="self-end p-2 text-black/50 hover:text-red-700 sm:self-auto"
+                  aria-label={`Remove image ${index + 1}`}
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <Trash2 className="h-4 w-4" />
                 </button>
               )}
             </div>
           ))}
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-4">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-sm underline underline-offset-4">
+            <Upload className="h-4 w-4" aria-hidden="true" />
+            {uploading ? "Uploading..." : "Upload image"}
+            <input
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              disabled={uploading}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void uploadImage(file);
+                e.target.value = "";
+              }}
+            />
+          </label>
           <button
             type="button"
             onClick={() => {
@@ -278,109 +357,92 @@ export function ProductForm({
               }
               setImages([...images, { url: "", altText: "" }]);
             }}
-            className="text-sm text-black underline underline-offset-4"
+            className="text-sm underline underline-offset-4"
           >
-            + Add image
+            + Add image URL
           </button>
         </div>
-      </div>
+      </section>
 
-      {/* Variants */}
-      <div className="rounded-lg border border-black/10 bg-white p-6 shadow-sm">
-        <div className="mb-6">
-          <h3 className="text-lg font-heading font-semibold mb-2">Sizes & Colors</h3>
-          <p className="text-sm text-black/50">
-            Stock is tracked per size + color combination.
-          </p>
-        </div>
+      <section className="rounded-lg border border-black/10 bg-white p-6 shadow-sm">
+        <h3 className="mb-2 font-heading text-lg font-semibold">Sizes, Colors &amp; Stock</h3>
+        <p className="mb-4 text-sm text-black/50">
+          Stock is tracked per size + color combination.
+        </p>
 
-        <div className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider mb-2">
-              Sizes (comma-separated)
-            </label>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label="Sizes (comma-separated)">
             <input
-              value={sizesList.join(", ")}
-              onChange={(e) =>
-                setSizesList(
-                  e.target.value
-                    .split(",")
-                    .map((s) => s.trim())
-                    .filter(Boolean)
-                )
-              }
-              className="w-full rounded-md border border-black/20 bg-white px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-black"
+              value={sizesText}
+              onChange={(e) => setSizesText(e.target.value)}
               placeholder="S, M, L, XL"
+              className={inputClass}
             />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider mb-2">
-              Colors (comma-separated)
-            </label>
+          </Field>
+          <Field label="Colors (comma-separated)">
             <input
-              value={colorsList.join(", ")}
-              onChange={(e) =>
-                setColorsList(
-                  e.target.value
-                    .split(",")
-                    .map((c) => c.trim())
-                    .filter(Boolean)
-                )
-              }
-              className="w-full rounded-md border border-black/20 bg-white px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-black"
+              value={colorsText}
+              onChange={(e) => setColorsText(e.target.value)}
               placeholder="Black, White, Beige"
+              className={inputClass}
             />
-          </div>
+          </Field>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm border-collapse">
-            <thead>
-              <tr className="border-b border-black/10 bg-black/5">
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase text-black/50 w-24">
-                  Size \ Color
-                </th>
-                {colorsList.map((c) => (
-                  <th key={c} className="px-4 py-3 text-center text-xs font-semibold uppercase text-black/50">
-                    {c}
+        {sizes.length > 0 && colors.length > 0 ? (
+          <div className="mt-6 overflow-x-auto">
+            <table className="w-full border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-black/10 bg-black/5">
+                  <th className="w-28 px-4 py-3 text-left text-xs font-semibold uppercase text-black/50">
+                    Size \ Color
                   </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {sizesList.map((size) => (
-                <tr key={size} className="border-b border-black/10">
-                  <th className="px-4 py-3 text-left font-medium text-black">
-                    {size}
-                  </th>
-                  {colorsList.map((color, ci) => (
-                    <td key={color} className="px-4 py-3 text-center">
-                      <input
-                        type="number"
-                        min="0"
-                        defaultValue={
-                          initial?.variants.find(
-                            (v) => v.size === size && v.color === color
-                          )?.stockQuantity ?? 0
-                        }
-                        className="w-16 rounded-md border border-black/20 bg-white px-3 py-2 text-center text-sm focus:outline-none focus:ring-2 focus:ring-black"
-                      />
-                    </td>
+                  {colors.map((color) => (
+                    <th key={color} className="px-4 py-3 text-center text-xs font-semibold uppercase text-black/50">
+                      {color}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+              </thead>
+              <tbody>
+                {sizes.map((size) => (
+                  <tr key={size} className="border-b border-black/10">
+                    <th className="px-4 py-3 text-left font-medium text-black">{size}</th>
+                    {colors.map((color) => {
+                      const key = `${size}-${color}`;
+                      return (
+                        <td key={key} className="px-4 py-3 text-center">
+                          <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            value={stock[key] ?? "0"}
+                            onChange={(e) =>
+                              setStock((current) => ({ ...current, [key]: e.target.value }))
+                            }
+                            aria-label={`Stock for ${size} ${color}`}
+                            className="w-20 rounded-md border border-black/20 bg-white px-3 py-2 text-center text-sm focus:outline-none focus:ring-2 focus:ring-black"
+                          />
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="mt-6 text-sm text-red-700">
+            Add at least one size and one color to set stock.
+          </p>
+        )}
+      </section>
 
-      <div className="flex justify-end">
-        <Button
-          variant="default"
-          size="lg"
-          disabled={submitting}
-          className="w-48"
-        >
+      <div className="flex justify-end gap-3">
+        <Button type="button" variant="outline" size="lg" onClick={() => router.push("/pvr/products")}>
+          Cancel
+        </Button>
+        <Button type="submit" variant="default" size="lg" disabled={submitting || uploading} className="w-48">
           {submitting ? "Saving..." : mode === "create" ? "Create Product" : "Save Changes"}
         </Button>
       </div>
@@ -388,87 +450,36 @@ export function ProductForm({
   );
 }
 
-function TextField({
-  label,
-  required,
-  type = "text",
-  as,
-  rows,
-  ...props
-}: {
-  label: string;
-  required?: boolean;
-  type?: string;
-  as?: "textarea";
-  rows?: number;
-  [key: string]: any;
-}) {
-  const Comp = as === "textarea" ? "textarea" : "input";
-  return (
-    <div className="space-y-2">
-      <label className="block text-xs font-semibold uppercase tracking-wider text-black/70">
-        {label}{required ? " *" : ""}
-      </label>
-      <Comp
-        {...props}
-        type={as === "textarea" ? undefined : type}
-        rows={rows}
-        className="w-full rounded-md border border-black/20 bg-white px-4 py-3 text-black focus:outline-none focus:ring-2 focus:ring-black"
-      />
-    </div>
-  );
+function splitList(value: string): string[] {
+  return [
+    ...new Set(
+      value
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean)
+    ),
+  ];
 }
 
-function SelectField({
+function Field({
   label,
   required,
-  options,
-  ...props
+  error,
+  children,
 }: {
   label: string;
   required?: boolean;
-  options: { value: string; label: string }[];
-  [key: string]: any;
+  error?: string;
+  children: React.ReactNode;
 }) {
   return (
     <div className="space-y-2">
       <label className="block text-xs font-semibold uppercase tracking-wider text-black/70">
-        {label}{required ? " *" : ""}
+        {label}
+        {required ? " *" : ""}
       </label>
-      <select
-        {...props}
-        className="w-full rounded-md border border-black/20 bg-white px-4 py-3 text-black focus:outline-none focus:ring-2 focus:ring-black"
-      >
-        <option value="">Select</option>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
-}
-
-function ToggleField({
-  label,
-  checked,
-  ...props
-}: {
-  label: string;
-  checked: boolean;
-  [key: string]: any;
-}) {
-  return (
-    <div className="flex items-center gap-2 pt-8">
-      <input
-        {...props}
-        type="checkbox"
-        className="rounded border-black/20 text-black focus:ring-black"
-        checked={checked}
-        onChange={(e) => props.onChange(e.target.checked)}
-      />
-      <label className="text-sm text-black/70 cursor-pointer">{label}</label>
+      {children}
+      {error && <p className="text-xs text-red-700">{error}</p>}
     </div>
   );
 }

@@ -107,9 +107,28 @@ export async function getProducts(filter: FilterPreset = {}): Promise<{
     pageSize = PRODUCTS_PER_PAGE,
   } = filter;
 
+  const searchWhere: Prisma.ProductWhereInput | undefined = search
+    ? {
+        OR: [
+          { nameEn: { contains: search, mode: "insensitive" } },
+          { nameGu: { contains: search, mode: "insensitive" } },
+          { nameHi: { contains: search, mode: "insensitive" } },
+          { sku: { contains: search, mode: "insensitive" } },
+        ],
+      }
+    : undefined;
+
   const where: Prisma.ProductWhereInput = {
     isActive: true,
     ...(category ? { category: { slug: category } } : {}),
+    ...(size ? { sizes: { has: size } } : {}),
+    ...(color ? { colors: { has: color } } : {}),
+    ...(availability === "in-stock"
+      ? { variants: { some: { stockQuantity: { gt: 0 } } } }
+      : {}),
+    ...(availability === "out-of-stock"
+      ? { variants: { none: { stockQuantity: { gt: 0 } } } }
+      : {}),
     ...(minPrice != null || maxPrice != null
       ? {
           sellingPrice: {
@@ -118,32 +137,37 @@ export async function getProducts(filter: FilterPreset = {}): Promise<{
           },
         }
       : {}),
-    ...(search ? { nameEn: { contains: search, mode: "insensitive" } } : {}),
+    ...(searchWhere ?? {}),
   };
 
+  const [items, total] = await Promise.all([
+    db.product.findMany({
+      where,
+      include: { category: true, variants: true, images: true },
+      orderBy:
+        sort === "price-asc"
+          ? { sellingPrice: "asc" }
+          : sort === "price-desc"
+            ? { sellingPrice: "desc" }
+            : { createdAt: "desc" },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+    db.product.count({ where }),
+  ]);
+
+  return { products: items.map(toProduct), total, page, pageSize };
+}
+
+export async function getFacets(): Promise<{ sizes: string[]; colors: string[] }> {
   const items = await db.product.findMany({
-    where,
-    include: { category: true, variants: true, images: true },
-    orderBy:
-      sort === "price-asc"
-        ? { sellingPrice: "asc" }
-        : sort === "price-desc"
-          ? { sellingPrice: "desc" }
-          : { createdAt: "desc" },
-    skip: (page - 1) * pageSize,
-    take: pageSize,
+    where: { isActive: true },
+    select: { sizes: true, colors: true },
   });
-
-  let filtered = items.map(toProduct);
-  if (size) filtered = filtered.filter((p) => p.sizes.includes(size));
-  if (color) filtered = filtered.filter((p) => p.colors.includes(color));
-  if (availability === "in-stock") filtered = filtered.filter((p) => p.inStock);
-  if (availability === "out-of-stock") filtered = filtered.filter((p) => !p.inStock);
-
-  const start = (page - 1) * pageSize;
-  const paged = filtered.slice(start, start + pageSize);
-
-  return { products: paged, total: filtered.length, page, pageSize };
+  return {
+    sizes: [...new Set(items.flatMap((i) => i.sizes))].sort(),
+    colors: [...new Set(items.flatMap((i) => i.colors))].sort(),
+  };
 }
 
 export async function getProduct(slug: string): Promise<ProductDTO | null> {

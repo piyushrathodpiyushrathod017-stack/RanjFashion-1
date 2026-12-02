@@ -1,51 +1,40 @@
 import Link from "next/link";
-import { cookies } from "next/headers";
+import { getLocale } from "next-intl/server";
 import { getCategories } from "@/lib/data";
-import type { CategoryDTO } from "@/types";
-import { LOCALES, type Locale } from "@/types";
+import type { CategoryDTO, Locale } from "@/types";
+import { isValidLocale } from "@/types";
+import { t, pick, localePath } from "@/lib/i18n";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { AdminLink } from "@/components/AdminLink";
-
-async function getLocale(): Promise<Locale> {
-  const cookie = (await cookies()).get("next-intl-locale")?.value;
-  return LOCALES.includes(cookie as Locale) ? (cookie as Locale) : "en";
-}
+import { MobileMenu } from "@/components/MobileMenu";
 
 export async function Navbar() {
-  const locale = await getLocale();
+  const rawLocale = await getLocale();
+  const locale: Locale = isValidLocale(rawLocale) ? rawLocale : "en";
   const categories = await getCategories();
 
   return (
-    <nav className="sticky top-0 z-40 border-b border-black/10 bg-white/80 backdrop-blur-md">
+    <nav className="sticky top-0 z-40 border-b border-black/10 bg-white/90 backdrop-blur-md">
       <div className="container-custom">
         <div className="flex items-center justify-between gap-4 px-4 py-4 md:px-0 lg:py-5">
-          <Link href={`/${locale}`} className="flex items-center gap-2">
-            <span className={["font-heading", "text-xl font-bold tracking-tight", "md:text-2xl"].join(" ")}>
+          <Link href={localePath(locale, "/")} className="flex items-center gap-2">
+            <span className="font-heading text-xl font-bold tracking-tight md:text-2xl">
               RANJFASHION
             </span>
           </Link>
 
-          <div className="hidden md:flex items-center gap-6 text-sm font-medium uppercase tracking-wider">
+          <div className="hidden items-center gap-6 text-sm font-medium uppercase tracking-wider md:flex">
             <CategoryDropdown categories={categories} locale={locale} />
-            <Link href={`/${locale}/products`} aria-label="Products">
-              Products
-            </Link>
-            <Link href={`/${locale}/about`} aria-label="About">
-              About
-            </Link>
-            <Link href={`/${locale}/contact`} aria-label="Contact">
-              Contact
-            </Link>
+            <Link href={localePath(locale, "/products")}>{t(locale, "nav.products")}</Link>
+            <Link href={localePath(locale, "/about")}>{t(locale, "nav.about")}</Link>
+            <Link href={localePath(locale, "/contact")}>{t(locale, "nav.contact")}</Link>
             <AdminLink />
             <LanguageSwitcher />
           </div>
 
-          <div className="flex items-center gap-2 md:hidden">
-            <button className="p-2 hover:bg-black/5 rounded-md" aria-label="Menu">
-              <span className="block w-5 h-[2px] bg-black mb-1.5"></span>
-              <span className="block w-5 h-[2px] bg-black mb-1.5"></span>
-              <span className="block w-5 h-[2px] bg-black"></span>
-            </button>
+          <div className="flex items-center gap-1 md:hidden">
+            <LanguageSwitcher />
+            <MobileMenu categories={categories} locale={locale} />
           </div>
         </div>
       </div>
@@ -61,18 +50,23 @@ function CategoryDropdown({
   locale: Locale;
 }) {
   return (
-    <div className="relative inline-block">
-      <button className="flex items-center gap-1 hover:text-black/70 transition-colors">
-        Category <span className="w-3 h-3 border-t border-black border-l border-black rotate-45 mt-0.5"></span>
+    <div className="group relative inline-block">
+      <button
+        type="button"
+        className="flex items-center gap-1 transition-colors hover:text-black/70"
+        aria-haspopup="true"
+      >
+        {t(locale, "nav.category")}
+        <span className="mt-0.5 h-3 w-3 rotate-45 border-l border-t border-black" />
       </button>
-      <div className="absolute top-full left-0 mt-2 w-48 rounded-md border border-black bg-white text-black shadow-lg py-2 z-50 hidden md:block">
+      <div className="invisible absolute left-0 top-full z-50 mt-2 w-52 rounded-md border border-black bg-white py-2 text-black opacity-0 shadow-lg transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
         {categories.map((c) => (
           <Link
             key={c.slug}
-            href={`/${locale}/category/${c.slug}`}
-            className="block px-4 py-2 text-sm hover:bg-beige transition-colors"
+            href={localePath(locale, `/category/${c.slug}`)}
+            className="block px-4 py-2 text-sm transition-colors hover:bg-beige"
           >
-            {c.name.en}
+            {pick(locale, c.name)}
           </Link>
         ))}
       </div>

@@ -5,6 +5,15 @@ import Papa from "papaparse";
 
 export const runtime = "nodejs";
 
+type CsvRow = Record<string, unknown>;
+
+type VariantInput = {
+  size: string;
+  color: string;
+  stockQuantity: number;
+  skuSuffix: string;
+};
+
 export async function POST(req: Request) {
   const session = await getSession();
   if (!session?.user) {
@@ -24,14 +33,14 @@ export async function POST(req: Request) {
   }
 
   const text = await file.text();
-  let rows: any[] = [];
+  let rows: CsvRow[] = [];
   try {
-    rows = await new Promise<any[]>((resolve, reject) => {
+    rows = await new Promise<CsvRow[]>((resolve, reject) => {
       Papa.parse(text, {
         header: true,
         skipEmptyLines: true,
-        complete: (result) => resolve(result.data),
-        error: (err: any) => reject(err),
+        complete: (result) => resolve(result.data as CsvRow[]),
+        error: (err: unknown) => reject(err),
       });
     });
   } catch {
@@ -45,7 +54,7 @@ export async function POST(req: Request) {
   const catBySlug = new Map(categories.map((c) => [c.slug, c]));
 
   let success = 0;
-  let error = 0;
+  let errorCount = 0;
   const errors: string[] = [];
 
   for (let i = 0; i < rows.length; i++) {
@@ -53,23 +62,32 @@ export async function POST(req: Request) {
     const rowNum = i + 2;
     try {
       const sku = String(row.SKU ?? "").trim();
-      const slug = String(row.slug ?? slugify(String(row.Name_EN ?? ""))).trim();
+      const slug = String(
+        row.slug ?? slugify(String(row.Name_EN ?? ""))
+      ).trim();
       const category = catBySlug.get(String(row.Category ?? "").trim());
       if (!category) throw new Error(`Unknown category "${row.Category}"`);
 
-      const sizes = String(row.Sizes ?? "").split("|").map((s) => s.trim()).filter(Boolean);
-      const colors = String(row.Colors ?? "").split("|").map((c) => c.trim()).filter(Boolean);
+      const sizes = String(row.Sizes ?? "")
+        .split("|")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const colors = String(row.Colors ?? "")
+        .split("|")
+        .map((c) => c.trim())
+        .filter(Boolean);
       const stockJson = row.Stock_JSON
         ? JSON.parse(String(row.Stock_JSON))
         : {};
 
-      const variants: any[] = [];
+      const variants: VariantInput[] = [];
       for (const size of sizes) {
         for (const color of colors) {
+          const quantity = Number(stockJson[`${size}-${color}`] ?? 0);
           variants.push({
             size,
             color,
-            stockQuantity: Number(stockJson[`${size}-${color}`]) ?? 0,
+            stockQuantity: Number.isFinite(quantity) && quantity > 0 ? Math.floor(quantity) : 0,
             skuSuffix: `${sku}-${size}-${color}`,
           });
         }
@@ -86,23 +104,40 @@ export async function POST(req: Request) {
           descriptionGu: String(row.Description_GU ?? ""),
           descriptionHi: String(row.Description_HI ?? ""),
           sellingPrice: Number(row.Selling_Price ?? 0),
-          originalPrice: row.Original_Price ? Number(row.Original_Price) : null,
+          originalPrice: row.Original_Price
+            ? Number(row.Original_Price)
+            : null,
           categoryId: category.id,
           sizes,
           colors,
-          isActive: String(row.Is_Active ?? "true").toLowerCase() === "true",
+          isActive:
+            String(row.Is_Active ?? "true").toLowerCase() === "true",
+          images: {
+            create: [
+              {
+                url: String(
+                  row.Image_URL || "/images/products/placeholder.svg"
+                ),
+                altText: String(row.Name_EN ?? "Product image"),
+                sortOrder: 1,
+                isPrimary: true,
+              },
+            ],
+          },
           variants: { create: variants },
         },
       });
       success++;
-    } catch (e: any) {
-      error++;
-      errors.push(`Row ${rowNum}: ${e.message}`);
+    } catch (e: unknown) {
+      errorCount++;
+      errors.push(
+        `Row ${rowNum}: ${e instanceof Error ? e.message : String(e)}`
+      );
     }
   }
 
   return new Response(
-    JSON.stringify({ success, error, errors: errors.slice(0, 20) }),
+    JSON.stringify({ success, error: errorCount, errors: errors.slice(0, 20) }),
     { status: 200, headers: { "Content-Type": "application/json" } }
   );
 }
