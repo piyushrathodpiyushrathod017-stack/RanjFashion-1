@@ -1,4 +1,4 @@
-import { db } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import { Prisma } from "@prisma/client";
 import type {
   CategoryDTO,
@@ -34,6 +34,7 @@ function toCategory(c: CategoryFull, count = 0): CategoryDTO {
 }
 
 export async function getCategories(): Promise<CategoryDTO[]> {
+  const db = getDb();
   const cats = await db.category.findMany({
     orderBy: { sortOrder: "asc" },
     include: { _count: { select: { products: true } } },
@@ -140,6 +141,7 @@ export async function getProducts(filter: FilterPreset = {}): Promise<{
     ...(searchWhere ?? {}),
   };
 
+  const db = getDb();
   const [items, total] = await Promise.all([
     db.product.findMany({
       where,
@@ -160,6 +162,7 @@ export async function getProducts(filter: FilterPreset = {}): Promise<{
 }
 
 export async function getFacets(): Promise<{ sizes: string[]; colors: string[] }> {
+  const db = getDb();
   const items = await db.product.findMany({
     where: { isActive: true },
     select: { sizes: true, colors: true },
@@ -171,6 +174,7 @@ export async function getFacets(): Promise<{ sizes: string[]; colors: string[] }
 }
 
 export async function getProduct(slug: string): Promise<ProductDTO | null> {
+  const db = getDb();
   const p = await db.product.findUnique({
     where: { slug },
     include: { category: true, variants: true, images: true },
@@ -184,6 +188,7 @@ export async function getCategoryProducts(slug: string, filter: FilterPreset = {
 }
 
 export async function getFeaturedProducts(limit = 8): Promise<ProductDTO[]> {
+  const db = getDb();
   const items = await db.product.findMany({
     where: { isActive: true, isFeatured: true },
     include: { category: true, variants: true, images: true },
@@ -194,6 +199,7 @@ export async function getFeaturedProducts(limit = 8): Promise<ProductDTO[]> {
 }
 
 export async function getNewArrivals(limit = 8): Promise<ProductDTO[]> {
+  const db = getDb();
   const items = await db.product.findMany({
     where: { isActive: true },
     include: { category: true, variants: true, images: true },
@@ -204,6 +210,7 @@ export async function getNewArrivals(limit = 8): Promise<ProductDTO[]> {
 }
 
 export async function getPublicSettings(): Promise<Partial<SettingsMap>> {
+  const db = getDb();
   const rows = await db.setting.findMany();
   const map: Record<string, string> = {};
   for (const r of rows) map[r.key] = r.value;

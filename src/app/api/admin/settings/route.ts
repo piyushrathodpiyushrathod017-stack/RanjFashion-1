@@ -1,7 +1,7 @@
 export const runtime = "nodejs";
 
 import { getSession } from "@/lib/session";
-import { db } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import { settingsInputSchema, validationError } from "@/lib/validation";
 
 export async function GET() {
@@ -13,6 +13,7 @@ export async function GET() {
     });
   }
 
+  const db = getDb();
   const rows = await db.setting.findMany();
   return new Response(JSON.stringify(Object.fromEntries(rows.map((r) => [r.key, r.value]))), {
     headers: { "Content-Type": "application/json" },
@@ -31,6 +32,7 @@ export async function PUT(req: Request) {
   const parsed = settingsInputSchema.safeParse(await req.json());
   if (!parsed.success) return validationError(parsed.error);
 
+  const db = getDb();
   await db.$transaction(
     Object.entries(parsed.data).map(([key, value]) =>
       db.setting.upsert({

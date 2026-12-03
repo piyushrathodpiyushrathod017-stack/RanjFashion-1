@@ -1,7 +1,7 @@
 export const runtime = "nodejs";
 
 import { getSession } from "@/lib/session";
-import { db } from "@/lib/db";
+import { getDb } from "@/lib/db";
 
 export async function GET() {
   const session = await getSession();
@@ -12,6 +12,7 @@ export async function GET() {
     });
   }
 
+  const db = getDb();
   const products = await db.product.findMany({
     include: { category: true, variants: true, images: true },
     orderBy: { createdAt: "desc" },

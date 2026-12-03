@@ -7,7 +7,9 @@ const nextConfig: NextConfig = {
   // Keep `next dev` output separate from `next build` output so a production
   // build cannot wipe the running dev server's manifests.
   distDir: process.env.NEXT_DIST_DIR || ".next",
+  output: "standalone",
   poweredByHeader: false,
+  serverExternalPackages: ["@prisma/client", ".prisma/client"],
   images: {
     remotePatterns: [
       {

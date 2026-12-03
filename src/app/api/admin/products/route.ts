@@ -1,7 +1,7 @@
 export const runtime = "nodejs";
 
 import { getSession } from "@/lib/session";
-import { db } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import { productInputSchema, validationError } from "@/lib/validation";
 
 export async function POST(req: Request) {
@@ -19,6 +19,7 @@ export async function POST(req: Request) {
   const data = parsed.data;
 
   try {
+    const db = getDb();
     const product = await db.product.create({
       data: {
         sku: data.sku,

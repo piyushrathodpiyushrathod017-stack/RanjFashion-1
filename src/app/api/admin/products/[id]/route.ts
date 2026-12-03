@@ -1,7 +1,7 @@
 export const runtime = "nodejs";
 
 import { getSession } from "@/lib/session";
-import { db } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import { productInputSchema, validationError } from "@/lib/validation";
 
 export async function DELETE(
@@ -17,6 +17,7 @@ export async function DELETE(
   }
 
   const { id } = await params;
+  const db = getDb();
   try {
     await db.product.delete({ where: { id } });
   } catch {
@@ -49,6 +50,7 @@ export async function POST(
   const data = parsed.data;
 
   try {
+    const db = getDb();
     await db.$transaction(async (tx) => {
       await tx.productImage.deleteMany({ where: { productId: id } });
       await tx.productVariant.deleteMany({ where: { productId: id } });

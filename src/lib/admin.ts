@@ -1,4 +1,4 @@
-import { db } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import { Prisma } from "@prisma/client";
 
 export type AdminProductRow = {
@@ -30,6 +30,7 @@ export async function getAdminProducts({
     ...(category ? { category: { slug: category } } : {}),
   };
 
+  const db = getDb();
   const [items, total] = await Promise.all([
     db.product.findMany({
       where,
@@ -61,6 +62,7 @@ export async function getAdminProducts({
 }
 
 export async function getAdminProduct(id: string) {
+  const db = getDb();
   return db.product.findUnique({
     where: { id },
     include: { category: true, images: true, variants: true },
@@ -85,6 +87,7 @@ export async function createProduct(data: {
   images: { url: string; altText: string; sortOrder: number; isPrimary: boolean }[];
   variants: { size: string; color: string; stockQuantity: number; skuSuffix: string }[];
 }) {
+  const db = getDb();
   return db.product.create({
     data: {
       sku: data.sku,
@@ -133,6 +136,7 @@ export async function updateProduct(
     variants: { size: string; color: string; stockQuantity: number; skuSuffix: string }[];
   }
 ) {
+  const db = getDb();
   return db.$transaction(async (tx) => {
     await tx.productImage.deleteMany({ where: { productId: id } });
     await tx.productVariant.deleteMany({ where: { productId: id } });
@@ -167,15 +171,18 @@ export async function updateProduct(
 }
 
 export async function deleteProduct(id: string) {
+  const db = getDb();
   return db.product.delete({ where: { id } });
 }
 
 export async function getAdminSettings() {
+  const db = getDb();
   const rows = await db.setting.findMany();
   return Object.fromEntries(rows.map((r) => [r.key, r.value]));
 }
 
 export async function updateSettings(values: Record<string, string>) {
+  const db = getDb();
   return db.$transaction(
     Object.entries(values).map(([key, value]) =>
       db.setting.upsert({
@@ -188,6 +195,7 @@ export async function updateSettings(values: Record<string, string>) {
 }
 
 export async function getAdminStats() {
+  const db = getDb();
   const [productCount, lowStockCount, categoryCount, activeCount] =
     await Promise.all([
       db.product.count(),
@@ -208,6 +216,7 @@ export async function getAdminStats() {
 }
 
 export async function getRecentActivity() {
+  const db = getDb();
   return db.product.findMany({
     orderBy: { updatedAt: "desc" },
     take: 5,

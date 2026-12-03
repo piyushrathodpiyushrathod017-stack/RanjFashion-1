@@ -1,6 +1,6 @@
 import type { NextAuthConfig } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
-import { db } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import bcrypt from "bcryptjs";
 
 export const authOptions: NextAuthConfig = {
@@ -13,6 +13,7 @@ export const authOptions: NextAuthConfig = {
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) return null;
+        const db = getDb();
         const user = await db.adminUser.findUnique({
           where: { email: String(credentials.email) },
         });

@@ -1,5 +1,5 @@
 import { getSession } from "@/lib/session";
-import { db } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import { slugify } from "@/types";
 import Papa from "papaparse";
 
@@ -50,6 +50,7 @@ export async function POST(req: Request) {
     });
   }
 
+  const db = getDb();
   const categories = await db.category.findMany();
   const catBySlug = new Map(categories.map((c) => [c.slug, c]));
 
