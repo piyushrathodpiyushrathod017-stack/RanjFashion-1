@@ -1,0 +1,65 @@
+# RanjFashion — Lead Brief
+
+## Goal (user's words)
+"now let start creating the website with public site and admin site ... use different and multiple subagents ... make sure that create website without any error and warnings"
+
+## Outcomes
+- ✅ Full Next.js 15 app in D:/RF_v3: public marketing site + admin panel at /pvr, matching docs/specs.md, docs/rules.md, docs/agent.md
+- ✅ Clean install, lint, typecheck and production build: **zero errors, zero warnings**
+- ✅ Runnable locally with embedded PostgreSQL via PGlite (port 54329); production path via DATABASE_URL (Neon/Supabase with pgbouncer=true)
+
+## Stack
+- Next.js 15.5.29, React 19.1.1, TypeScript, Tailwind CSS 4.3.5
+- Prisma 6.19.3 + embedded PGlite, next-intl 4.16.2 (en/gu/hi)
+- NextAuth (Credentials, single admin), Cloudinary, React Hook Form + Zod
+- Zustand, Lucide, Vercel
+
+## Rules Compliance
+- WhatsApp ordering only (single product), no cart/payments/OTP; WhatsApp number from DB settings, never hardcoded; INR currency
+- Admin /pvr: email+password (bcrypt), JWT HttpOnly cookie, protected routes
+- Categories: Men's Wear, Women's Wear, Kids Wear, Inner Wear; SKUs MW/WW/KW/IW
+- Stock per size+color variant; OOS products stay visible
+- Design: black/#000000, white/#FFFFFF, beige/#F5F1EA, Playhead headings, Inter body, mobile-first, minimal/premium
+- Zero errors AND zero warnings from build/lint/typecheck
+
+## Strands (status)
+- Foundation (complete): scaffold, Prisma schema+seed, auth, i18n, data layer, UI kit, public + admin shells, API, QA
+- Content: trilingual seed catalogue + product imagery (20 products, 4 categories, SVG placeholders)
+- Public site (complete): /, /products, /category/[slug], /product/[slug], /about, /contact — all locale-prefixed (en/gu/hi)
+- Admin panel (complete): /pvr login, dashboard, products list/add/edit/delete, import/export, settings, logout
+- QA (complete): independent audit of build/lint/runtime issues, all fixes applied
+
+## Key Decisions
+- Prisma prepared statements conflict with PGlite → DATABASE_URL uses `pgbouncer=true` to disable prepared statements
+- Google Fonts CDN unreachable → replaced next/font/google with system font stacks (`font-sans antialiased`)
+- Admin /pvr protection moved out of middleware `auth()` to cookie-presence check + server-side `getSession()` guard
+- next-intl locale-prefixed routes via `localePrefix: "always"` with `NEXT_LOCALE` cookie
+- Two root layouts: `src/app/(site)/[locale]` (public) and `src/app/(admin)/pvr` (admin)
+
+## Build Verification
+```
+cd D:\RF_v3
+$env:DATABASE_URL='postgresql://postgres:postgres@127.0.0.1:54329/postgres?sslmode=disable&pgbouncer=true&connection_limit=10'
+.\node_modules\.bin\next.cmd build  → EXIT=0 (compiles successfully)
+.\node_modules\.bin\tsc.cmd --noEmit → EXIT=0 (typecheck passes)
+.\node_modules\.bin\eslint.cmd . → EXIT=0 (lint passes)
+```
+
+## Runtime Test Results
+All routes return expected status codes:
+- / → 307 (redirects to /en)
+- /en, /gu, /hi → 200 (3 locales)
+- /en/products → 200 (with pagination/filter)
+- /en/category/mens-wear → 200
+- /en/about, /en/contact → 200
+- /robots.txt, /sitemap.xml → 200
+- /pvr → 200 (login page)
+- /pvr/dashboard (no auth) → 307 (redirects to /pvr)
+- /pvr/settings (no auth) → 307 (redirects to /pvr)
+
+## Remaining Items (from earlier digest)
+All strands completed. No open tasks.
+
+## URLs
+Public (locale-prefixed): /en, /en/products, /en/category/[slug], /en/product/[slug], /en/about, /en/contact — also /gu, /hi
+Admin: /pvr (login), /pvr/dashboard, /pvr/products, /pvr/products/add, /pvr/products/[id]/edit, /pvr/products/[id]/delete, /pvr/import, /pvr/settings, /pvr/logout

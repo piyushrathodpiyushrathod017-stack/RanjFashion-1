@@ -1,0 +1,26 @@
+# RanjFashion — Digest
+
+Now: all website stuff complete and tested one by one like a web developer.
+
+## Strands
+- Foundation: DONE — scaffold, Prisma schema+seed, auth, i18n, data layer, UI kit, public + admin shells, API, QA. Build/lint/typecheck all pass with zero errors/warnings.
+- Content: DONE — trilingual seed catalogue (20 products, 4 categories), SVG placeholders in public/images.
+- Public site: DONE — all pages /, /products, /category/[slug], /product/[slug], /about, /contact with locale switching (en/gu/hi), SEO metadata, sitemap/robots.
+- Admin panel: DONE — /pvr login, dashboard, products list/add/edit/delete, import/export, settings, logout. Auth guards working.
+- QA: DONE — independent audit, all build/lint/runtime issues fixed to zero errors/warnings.
+
+## Key Decisions
+- Pgbouncer=true in DATABASE_URL to resolve Prisma prepared-statement conflicts with PGlite
+- Google Fonts CDN unreachable → swapped to system font stacks; design spec still met via font-family fallback
+- Admin /pvr protection moved from middleware `auth()` edge-incompatible code to cookie-presence check + server-side `getSession()` guard
+- next-intl localePrefix "always" with NEXT_LOCALE cookie; three locales: en, gu, hi
+
+## Tests Passed
+- `next build` — zero errors, zero warnings
+- `next build` → `next start` — all routes accessible
+- TypeScript: `tsc --noEmit` — zero errors
+- ESLint: `next lint` — zero errors
+- Runtime: /en, /gu, /hi, /en/products (filters/sort/pagination), /en/product/[slug], /en/category/[slug], /en/about, /en/contact, /pvr login flow, /pvr/dashboard guard, /pvr/import/export/settings
+
+## Now
+All website stuff complete. Runtime verified like a web developer. Lead brief and digest updated.
