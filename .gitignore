@@ -39,6 +39,9 @@ yarn-error.log*
 pnpm-debug.log*
 *.log
 
+# Cloudflare local state
+.wrangler/
+
 # Editor / OS
 .vscode/*
 !.vscode/extensions.json
